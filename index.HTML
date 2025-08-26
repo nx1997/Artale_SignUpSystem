@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>一起吃飯－可行時段登記</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto;max-width:880px;margin:24px auto;padding:0 16px;line-height:1.5}
+    .card{border:1px solid #ddd;border-radius:12px;padding:16px;margin:12px 0}
+    .grid{display:grid;grid-template-columns:1.2fr repeat(3,1fr);gap:8px;align-items:center}
+    .slot{padding:8px 0;border-bottom:1px dashed #eee}
+    .note{font-size:.9em;color:#666}
+    button{padding:10px 16px;border-radius:10px;border:1px solid #ccc;cursor:pointer}
+    .ok{color:green}.maybe{color:#b58900}.no{color:#d11}
+  </style>
+</head>
+<body>
+  <h1>一起吃飯－可行時段登記</h1>
+  <p class="note">請勾選：<span class="no">不行</span>／<span class="ok">可以</span>／<span class="maybe">最好</span>。</p>
+
+  <div class="card">
+    <label>姓名（必填）<br>
+      <input id="name" required placeholder="王小明" style="width:100%;padding:8px;border-radius:8px;border:1px solid #ccc">
+    </label><br><br>
+    <label>聯絡方式（選填）<br>
+      <input id="contact" placeholder="Line/Email/手機" style="width:100%;padding:8px;border-radius:8px;border:1px solid #ccc">
+    </label><br><br>
+    <label>備註（選填）<br>
+      <textarea id="note" rows="3" style="width:100%;padding:8px;border-radius:8px;border:1px solid #ccc"></textarea>
+    </label>
+  </div>
+
+  <div class="card">
+    <h3>可行時段</h3>
+    <div id="slots"></div>
+  </div>
+
+  <div class="card">
+    <button id="submitBtn">送出</button>
+    <span id="msg" class="note" style="margin-left:12px"></span>
+  </div>
+
+<script>
+const APP_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzLctFSDebDsJZYI89ScEK4ebVq_sMzHo-nb0BfsZqPcowmtfDX4i6OnhqY7PYE_H68/exec";
+
+const SLOTS = [
+  "2025-09-01 19:00-21:00",
+  "2025-09-02 19:00-21:00",
+  "2025-09-03 19:00-21:00",
+  "2025-09-06 12:00-14:00",
+  "2025-09-07 12:00-14:00"
+];
+
+const CHOICES = [
+  {v:0, label:"不行", cls:"no"},
+  {v:1, label:"可以", cls:"ok"},
+  {v:2, label:"最好", cls:"maybe"},
+];
+
+function renderSlots(){
+  const root = document.getElementById("slots");
+  SLOTS.forEach((slot, idx)=>{
+    const wrap = document.createElement("div");
+    wrap.className = "slot";
+    const row = document.createElement("div");
+    row.className = "grid";
+    row.innerHTML = `
+      <div><strong>${slot}</strong></div>
+      ${CHOICES.map(c=>`
+        <label><input type="radio" name="slot_${idx}" value="${c.v}"> <span class="${c.cls}">${c.label}</span></label>
+      `).join("")}
+    `;
+    wrap.appendChild(row);
+    root.appendChild(wrap);
+  });
+}
+
+async function submit(){
+  const name = document.getElementById("name").value.trim();
+  const contact = document.getElementById("contact").value.trim();
+  const note = document.getElementById("note").value.trim();
+  const msg = document.getElementById("msg");
+  if(!name){ msg.textContent = "請填姓名"; return; }
+
+  const votes = SLOTS.map((slot, idx)=>{
+    const checked = document.querySelector(`input[name="slot_${idx}"]:checked`);
+    return { slot, choice: checked ? Number(checked.value) : null };
+  });
+
+  msg.textContent = "送出中…";
+  try{
+    const res = await fetch(APP_SCRIPT_URL, {
+      method:"POST",
+      headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({
+        name, contact, note,
+        votes,
+        userAgent: navigator.userAgent,
+        submittedAt: new Date().toISOString()
+      })
+    });
+    const data = await res.json();
+    msg.textContent = (data.status === "ok") ? "已送出，感謝！" : ("送出失敗：" + (data.message||"未知錯誤"));
+  }catch(e){
+    msg.textContent = "網路或服務異常，稍後再試";
+  }
+}
+
+renderSlots();
+document.getElementById("submitBtn").addEventListener("click", submit);
+</script>
+</body>
+</html>
